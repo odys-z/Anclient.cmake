@@ -70,7 +70,7 @@ include(FetchContent)
   FetchContent_Declare(
     anson.cmake
     GIT_REPOSITORY https://github.com/odys-z/anson.cmake.git
-    GIT_TAG        origin/portfolio-0.8
+    GIT_TAG        origin/main
   )
   cmake_policy(POP)
 

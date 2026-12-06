@@ -11,8 +11,7 @@
                   "./pathspage.ast.json",
                   "./expsyncdoc.ast.json",
                   "./docsreq.ast.json",
-                  "./docsresp.ast.json",
-                  "./docprofile.ast.json"],
+                  "./docsresp.ast.json"],
   "cpp_include": ["io/odysz/dbmeta.h"],
   "cpp_gen"    : "../src/io/odysz/gen/doctier.hpp"
 }

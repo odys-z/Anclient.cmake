@@ -5,7 +5,8 @@
     "id": {"dataAnclass": "string"},
     "synode0": {"dataAnclass": "string"},
     "devname": {"dataAnclass": "string"},
-    "toFolder": {"dataAnclass": "string"}
+    "tofolder": {"dataAnclass": "string"},
+    "org": {"dataAnclass": "string"}
   },
   "ctors": [[[], []],
     [[], ["string", "id", "=", "id"], ["string", "synode0", "=", "synode0"], ["string", "devname", "=", "devname"] ]],

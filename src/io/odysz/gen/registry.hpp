@@ -300,9 +300,11 @@ public:
     inline static const string menu = "menu.serv";
 
     Centralport(const JsonOpt* ctx) : JavaEnum(ctx, _type_, "_sentinel_") {
+        Anclass(_type_);
     }
 
     Centralport(const JsonOpt* ctx, const string& enumval) : JavaEnum(ctx, _type_, enumval) {
+        Anclass(_type_);
     }
 };
 

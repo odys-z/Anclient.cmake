@@ -74,6 +74,7 @@ public:
      * @param ok
      * @param err
      */
+    [[deprecated("Use regist_login(), which logs in and registers the device in one request.")]]
     void regist_device(const AnclientSettings& s, const string& devname, const OnOk& ok, const OnError& err) {
         // const string devid = s.device;
         // const string devname = devname;
@@ -120,6 +121,21 @@ public:
             anerror("Caught unknown exception.");
             err(MsgCode::Code::exGeneral, "Unknown Exception", {});
         }
+    }
+
+    /**
+     * Logs in the device of the app settings, appsettings.device, with AnSessionReq::A::registLogin,
+     * see SessionClient::regist_login(). Replaces regist_device() (registDev of synode 0.8.0),
+     * which is deprecated.
+     *
+     * On success, the device id is in client.ssInf.device, and the profile, e.g. a DocProfile,
+     * in client.profile, to be saved by the app per domain.
+     *
+     * @param devname can be empty, e.g. for a device already registered
+     * @return true if logged in
+     */
+    bool regist_login(const string& uid, const string& pswd, const string& devname, const OnError& err) {
+        return client.regist_login(appsettings.sysuri, uid, pswd, appsettings.device, devname, err);
     }
 };
 

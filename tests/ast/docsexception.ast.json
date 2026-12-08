@@ -1,0 +1,9 @@
+{ "type": "io.odysz.reflect.AnsonAst",
+  "dataAnclass": "io.odysz.semantic.tier.docs.DocsException",
+  "baseAnclass": "io.odysz.anson.Anson",
+  "fields" : {
+    "excode": {"dataAnclass": "int"},
+    "reasons": {"dataAnclass": "list<string"}
+  },
+  "ctorsemantics": []
+}

@@ -19,6 +19,7 @@ add_executable(anclient_tests
     t04_registry_protocol.cpp
     t05_2sets_protocol.cpp
     t06_query_registry.cpp
+    t07_regist_login.cpp
 )
 
 add_custom_command(TARGET anclient_tests POST_BUILD

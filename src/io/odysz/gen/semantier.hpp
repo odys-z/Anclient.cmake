@@ -180,7 +180,7 @@ public:
     struct A {
     };
     SessionInf ssInf;
-    JProfile profile;
+    shared_ptr<JProfile> profile;
 
     AnSessionResp(string ssid, string uid, string roleId) : AnsonResp() {
         Type(_type_);

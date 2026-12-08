@@ -12,6 +12,7 @@
 #include <io/odysz/transact/x.h>
 
 #include "io/odysz/gen/semantier.hpp"
+#include "io/odysz/gen/doctier.hpp"
 
 using namespace cpr;
 
@@ -34,6 +35,23 @@ struct connect_state {
 };
 
 using OnLink = std::function<void(connect_state)>;
+
+/**
+ * Codes of DocsException, the coded rejections of regist_login(), replied with MsgCode::ext.
+ * Same as java io.odysz.semantic.tier.docs.DocsException, since semantic.jserv 1.6.2.
+ */
+struct DocsExcode {
+    /** Reasons: none. The client is too old for the synode: the user must upgrade the app. */
+    inline static const int UpgradeClient = 80;
+    /** Reasons: [device id, synode0]. The device is registered at synode0, not synchronized
+     * to this synode yet. Try later, or log in to synode0. */
+    inline static const int DeviceNotSynced = 81;
+    /** Reasons: [device id, domain]. The device id is unknown to the domain. The client may
+     * register the device as a new one, on the user's choice. */
+    inline static const int DeviceUnknown = 82;
+    /** Reasons: [device name, org]. The device name is used by another user of the org. */
+    inline static const int DevnameUsed = 83;
+};
 
 class SessionClient {
 
@@ -64,6 +82,12 @@ public:
     AnsonHeader header;
 
     SessionInf ssInf;
+
+    /**
+     * The profile replied by regist_login(), e.g. a DocProfile at a synode, or null.
+     * @since 0.1.? (anson.cmake 0.1.6, polymorphism)
+     */
+    shared_ptr<JProfile> profile;
 
     SessionClient(const JServUrl &jserv, const OnLink& heartbeating, const OnError& heartbroken)
         : jserv(jserv), synlink_flipped(heartbeating), beat_err(heartbroken) { }
@@ -155,6 +179,29 @@ public:
      */
     inline void loginWithUri(const string uri, const string uid,
                              const string pswd, const string device, OnError err) ;
+
+    /**
+     * Logs in a client device with AnSessionReq::A::registLogin, the c++ version of java's
+     * SessionClient.loginAct(..., AnSessionReq.A.registLogin, ...), see Clients.asyRegistLogin().
+     *
+     * The synode finds, restores or registers the device. On success, the device id is in
+     * ssInf.device, and the profile, e.g. a DocProfile, in profile.
+     *
+     * On failure, err is called:
+     * - a coded rejection (the server's MsgCode::ext, with a DocsException):
+     *   err(MsgCode::Code::ext, "DocsException <code>: <reasons>", {code, reasons...}), see DocsExcode;
+     * - otherwise the server's code and message, e.g. MsgCode::Code::exSession, or exIo.
+     *
+     * The protocol context, jserv.jprotocol.ctx, must have registered the doctier
+     * (register_doctier()), for DocProfile and DocsException.
+     *
+     * @param uri client uri
+     * @param device_id can be empty, for a device not registered in this domain yet
+     * @param devname can be empty
+     * @return true if logged in
+     */
+    inline bool regist_login(const string& uri, const string& uid, const string& pswd,
+                             const string& device_id, const string& devname, const OnError& err) ;
 
     template<typename T> // T extends AnsonBody
     inline static AnsonMsg<T> userReq(const AnsonHeader& header, const string& uri,
@@ -297,6 +344,59 @@ inline void SessionClient::loginWithUri(const string uri, const string uid,
 
     string ssToken = AESHelper2::repackSessionToken(ssInf.ssToken, pswd, uid);
     ssInf.ssToken = ssToken;
+}
+
+inline bool SessionClient::regist_login(const string& uri, const string& uid, const string& pswd,
+                    const string& device_id, const string& devname, const OnError& err) {
+    AnSessionReq req{};
+    req.uri = uri;
+    format_sessionReq(req, uid, pswd, device_id);
+    req.a = AnSessionReq::A::registLogin;
+    req.devname = devname;
+
+    AnsonMsg<AnSessionReq> msg{Port{jserv.jprotocol.ctx, Port::session}};
+    msg.Body(req);
+
+    // commit() reports to its err, then throws: keep the code and message for decoding
+    MsgCode::Code code = MsgCode::Code::ok;
+    string m;
+    OnError keep = [&code, &m](MsgCode::Code c, const string msg, const vector<string>&) {
+        code = c;
+        m = msg;
+    };
+
+    try {
+        AnSessionResp &rply = commit<AnSessionResp>(msg, keep);
+
+        ssInf = rply.ssInf;
+        profile = rply.profile;
+        ssInf.ssToken = AESHelper2::repackSessionToken(ssInf.ssToken, pswd, uid);
+        header = {};
+        return true;
+    }
+    catch (const std::exception& e) {
+        if (code == MsgCode::Code::ext) {
+            // e.g. {"type": "io.odysz.semantic.tier.docs.DocsException", "excode": 82, "reasons": ["X0001", "zsu"]}
+            DocsException x;
+            if (Anson::from_json(m, x, jserv.jprotocol.ctx)) {
+                vector<string> args{std::to_string(x.excode)};
+                args.insert(args.end(), x.reasons.begin(), x.reasons.end());
+
+                string reasons;
+                for (const auto& r : x.reasons)
+                    reasons += (reasons.empty() ? "" : ", ") + r;
+                err(MsgCode::Code::ext, std::format("DocsException {}: {}", x.excode, reasons), args);
+                return false;
+            }
+            anwarn("regist_login(): Cannot decode the rejection: "s + m);
+        }
+
+        if (code == MsgCode::Code::ok)
+            err(MsgCode::Code::exGeneral, e.what(), {});
+        else
+            err(code, m, {});
+        return false;
+    }
 }
 
 inline void SessionClient::format_sessionReq(AnSessionReq &req, const string uid,

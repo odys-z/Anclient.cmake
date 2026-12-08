@@ -74,7 +74,10 @@ inline static void register_anclientsettingsAst(JsonOpt* ctx) {
         .data<&anson::AnclientSettings::centralUid>("centralUid")
         .data<&anson::AnclientSettings::centralPswd>("centralPswd")
         .data<&anson::AnclientSettings::temp_dir>("temp_dir")
+        .func<+[](const anson::AnclientSettings& inst) { return std::make_shared<anson::AnclientSettings>(inst); }>("create_ptr")
         ;
+
+    register_ptr_conv<anson::AnclientSettings, Anson>();
 
         //
         ast->get_field_instance = [ast, ctx](const IJsonable& ans, const string& fieldname) -> meta_any {
@@ -148,7 +151,10 @@ inline static void register_stringvaluesAst(JsonOpt* ctx) {
         .data<&anson::StringValues::lang>("lang")
         .data<&anson::StringValues::en>("en")
         .data<&anson::StringValues::local>("local")
+        .func<+[](const anson::StringValues& inst) { return std::make_shared<anson::StringValues>(inst); }>("create_ptr")
         ;
+
+    register_ptr_conv<anson::StringValues, Anson>();
 
         //
         ast->get_field_instance = [ast, ctx](const IJsonable& ans, const string& fieldname) -> meta_any {

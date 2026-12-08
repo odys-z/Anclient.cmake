@@ -40,7 +40,10 @@ inline static void register_jprofileAst(JsonOpt* ctx) {
         .data<&anson::JProfile::home>("home")
         .data<&anson::JProfile::orgId>("orgId")
         .data<&anson::JProfile::customExt>("customExt")
+        .func<+[](const anson::JProfile& inst) { return std::make_shared<anson::JProfile>(inst); }>("create_ptr")
         ;
+
+    register_ptr_conv<anson::JProfile, Anson>();
 
         //
         ast->get_field_instance = [ast, ctx](const IJsonable& ans, const string& fieldname) -> meta_any {
@@ -120,11 +123,13 @@ public:
         inline static const string init = "init";
         inline static const string touch = "touch";
         inline static const string ping = "ping";
+        inline static const string registLogin = "regist_login";
     };
     string uid;
     string token;
     string iv;
     string deviceId;
+    string devname;
 
     AnSessionReq() : AnsonBody() {
         Type(_type_);
@@ -138,6 +143,7 @@ inline static void load_ansessionreqAst(JsonOpt* ctx, const string &ast_path) {
         entf.data<&AnSessionReq::token>("token");
         entf.data<&AnSessionReq::iv>("iv");
         entf.data<&AnSessionReq::deviceId>("deviceId");
+        entf.data<&AnSessionReq::devname>("devname");
         entf.ctor<>();
 
         //
@@ -152,6 +158,8 @@ inline static void load_ansessionreqAst(JsonOpt* ctx, const string &ast_path) {
                     return entt::forward_as_meta(concrete.iv);
                 if ("deviceId" == fieldname)
                     return entt::forward_as_meta(concrete.deviceId);
+                if ("devname" == fieldname)
+                    return entt::forward_as_meta(concrete.devname);
             }
 
             if (ctx->has_ast(ast->baseAnclass)) {

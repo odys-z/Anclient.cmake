@@ -58,7 +58,10 @@ inline static void register_synorgAst(JsonOpt* ctx) {
         .data<&anson::SynOrg::webroot>("webroot")
         .data<&anson::SynOrg::homepage>("homepage")
         .data<&anson::SynOrg::album0>("album0")
+        .func<+[](const anson::SynOrg& inst) { return std::make_shared<anson::SynOrg>(inst); }>("create_ptr")
         ;
+
+    register_ptr_conv<anson::SynOrg, Anson>();
 
         //
         ast->get_field_instance = [ast, ctx](const IJsonable& ans, const string& fieldname) -> meta_any {
@@ -152,7 +155,10 @@ inline static void register_synodeAst(JsonOpt* ctx) {
         .data<&anson::Synode::oper>("oper")
         .data<&anson::Synode::nyquence>("nyquence")
         .data<&anson::Synode::synuid>("synuid")
+        .func<+[](const anson::Synode& inst) { return std::make_shared<anson::Synode>(inst); }>("create_ptr")
         ;
+
+    register_ptr_conv<anson::Synode, Anson>();
 
         //
         ast->get_field_instance = [ast, ctx](const IJsonable& ans, const string& fieldname) -> meta_any {
@@ -250,7 +256,10 @@ inline static void register_synodeconfigAst(JsonOpt* ctx) {
         .data<&anson::SynodeConfig::admin>("admin")
         .data<&anson::SynodeConfig::syncIns>("syncIns")
         .data<&anson::SynodeConfig::chsize>("chsize")
+        .func<+[](const anson::SynodeConfig& inst) { return std::make_shared<anson::SynodeConfig>(inst); }>("create_ptr")
         ;
+
+    register_ptr_conv<anson::SynodeConfig, Anson>();
 
         //
         ast->get_field_instance = [ast, ctx](const IJsonable& ans, const string& fieldname) -> meta_any {

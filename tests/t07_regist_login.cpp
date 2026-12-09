@@ -120,3 +120,115 @@ TEST(T07_REGIST_LOGIN, ReplyRejected) {
     ASSERT_EQ(DocsExcode::UpgradeClient, upgrade.excode);
     ASSERT_TRUE(upgrade.reasons.empty());
 }
+
+namespace anson {
+
+/** Hand written for the test: slots declared as SemanticException, holding DocsExceptions. */
+class ExHolder : public Anson {
+public:
+    inline static const std::string _type_ = "io.odysz.anclient.t07.ExHolder";
+    shared_ptr<SemanticException> ex;
+    vector<shared_ptr<SemanticException>> exs;
+
+    ExHolder() : Anson() { Type(_type_); }
+};
+
+inline static void register_exholderAst(JsonOpt* ctx) {
+    AnsonAst * ast = createAST <ExHolder, AnsonAst> (
+        *ctx->asts, Anson::_type_, map <string, AnsonField> {
+        {"ex", {.dataAnclass=SemanticException::_type_, .isptr="true"} },
+        {"exs", {.dataAnclass="list<shared_ptr<"s + SemanticException::_type_} },
+       });
+
+    entt::meta_factory <anson::ExHolder> ()
+        .type(ast->enttypeid)
+        .base<Anson>()
+        .data<&anson::ExHolder::ex>("ex")
+        .data<&anson::ExHolder::exs>("exs")
+        ;
+
+    ast->get_field_instance = [ast, ctx](const IJsonable& ans, const string& fieldname) -> meta_any {
+        auto& concrete = static_cast<const ExHolder&>(ans);
+        if ("ex" == fieldname)
+            return entt::forward_as_meta(concrete.ex);
+        if ("exs" == fieldname)
+            return entt::forward_as_meta(concrete.exs);
+        if (ctx->has_ast(ast->baseAnclass))
+            return ctx->ast<AnsonAst>(ast->baseAnclass)->get_field_instance(ans, fieldname);
+        return { };
+    };
+}
+
+}
+
+/** DocsException is a SemanticException, written as java's: excode and reasons. */
+TEST(T07_REGIST_LOGIN, DocsException) {
+    AstMap asts;
+    JsonOpt opts{&asts};
+    register_t07(opts);
+
+    DocsException x;
+    x.excode = DocsExcode::DeviceUnknown;
+    x.reasons = {"X0001", "zsu"};
+
+    string json = x.toBlock(opts);
+    aninfo(json);
+    ASSERT_TRUE(json.starts_with(R"({"type": "io.odysz.semantic.tier.docs.DocsException")"));
+    ASSERT_NE(string::npos, json.find(R"("excode": 82)"));
+    ASSERT_NE(string::npos, json.find(R"("reasons": ["X0001","zsu"])"));
+
+    DocsException y;
+    ASSERT_TRUE(Anson::from_json(json, y, &opts));
+    ASSERT_EQ(DocsExcode::DeviceUnknown, y.excode);
+    ASSERT_EQ((vector<string>{"X0001", "zsu"}), y.reasons);
+
+    // thrown, and caught as a SemanticException
+    try {
+        throw y;
+    } catch (const SemanticException& e) {
+        ASSERT_EQ(DocsExcode::DeviceUnknown, e.excode);
+        ASSERT_EQ(DocsException::_type_, e.anclass);
+    }
+}
+
+/** A slot declared as SemanticException holds a DocsException, by its "type" (anson.cmake 0.1.6). */
+TEST(T07_REGIST_LOGIN, PolymorphDocsException) {
+    AstMap asts;
+    JsonOpt opts{&asts};
+    register_t07(opts);
+    register_exholderAst(&opts);
+
+    string json = R"({"type": "io.odysz.anclient.t07.ExHolder",
+        "ex": {"type": "io.odysz.semantic.tier.docs.DocsException", "reasons": ["X0001", "zsu"], "excode": 82},
+        "exs": [{"type": "io.odysz.semantics.x.SemanticException", "excode": 91},
+                {"type": "io.odysz.semantic.tier.docs.DocsException", "reasons": ["X0001", "X"], "excode": 81}]})";
+
+    ExHolder h;
+    ASSERT_TRUE(Anson::from_json(json, h, &opts));
+
+    auto check = [](const ExHolder& h) {
+        ASSERT_TRUE(h.ex);
+        auto dx = dynamic_pointer_cast<DocsException>(h.ex);
+        ASSERT_TRUE(dx) << "ex is not a DocsException";
+        ASSERT_EQ(DocsExcode::DeviceUnknown, dx->excode);
+        ASSERT_EQ((vector<string>{"X0001", "zsu"}), dx->reasons);
+
+        ASSERT_EQ(2, h.exs.size());
+        ASSERT_FALSE(dynamic_pointer_cast<DocsException>(h.exs[0]));
+        ASSERT_EQ(DocsExcode::SemanticsError, h.exs[0]->excode);
+        auto d1 = dynamic_pointer_cast<DocsException>(h.exs[1]);
+        ASSERT_TRUE(d1) << "exs[1] is not a DocsException";
+        ASSERT_EQ(DocsExcode::DeviceNotSynced, d1->excode);
+        ASSERT_EQ((vector<string>{"X0001", "X"}), d1->reasons);
+    };
+    check(h);
+
+    // written with the subclass "type"s, and read back
+    string json2 = h.toBlock(opts);
+    aninfo(json2);
+    ASSERT_NE(string::npos, json2.find(R"("ex": {"type": "io.odysz.semantic.tier.docs.DocsException")"));
+
+    ExHolder h2;
+    ASSERT_TRUE(Anson::from_json(json2, h2, &opts));
+    check(h2);
+}

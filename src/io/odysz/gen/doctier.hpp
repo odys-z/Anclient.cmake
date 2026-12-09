@@ -692,13 +692,12 @@ inline static void register_docprofileAst(JsonOpt* ctx) {
         };
 }
 
-class DocsException : public anson::Anson {
+class DocsException : public anson::SemanticException {
 public:
     inline static const std::string _type_ = "io.odysz.semantic.tier.docs.DocsException";
-    int excode{};
     vector<string> reasons;
 
-    DocsException() : Anson() {
+    DocsException() : SemanticException() {
         Type(_type_);
     }
 };
@@ -706,28 +705,24 @@ public:
 inline static void register_docsexceptionAst(JsonOpt* ctx) {
 
     AnsonAst * ast = createAST <DocsException, AnsonAst> (
-        *ctx->asts, Anson::_type_, map <string, AnsonField> {
-        {"excode", {.dataAnclass="int"} },
+        *ctx->asts, SemanticException::_type_, map <string, AnsonField> {
         {"reasons", {.dataAnclass="list<string"} },
        });
 
     entt::meta_factory <anson::DocsException> ()
         .type(ast->enttypeid)
-        .base<Anson>()
+        .base<SemanticException>()
 
-        .data<&anson::DocsException::excode>("excode")
         .data<&anson::DocsException::reasons>("reasons")
         .func<+[](const anson::DocsException& inst) { return std::make_shared<anson::DocsException>(inst); }>("create_ptr")
         ;
 
-    register_ptr_conv<anson::DocsException, Anson>();
+    register_ptr_conv<anson::DocsException, SemanticException>();
 
         //
         ast->get_field_instance = [ast, ctx](const IJsonable& ans, const string& fieldname) -> meta_any {
             if (ast->fields.contains(fieldname)) {
                 auto& concrete = static_cast<const DocsException&>(ans);
-                if ("excode" == fieldname)
-                    return entt::forward_as_meta(concrete.excode);
                 if ("reasons" == fieldname)
                     return entt::forward_as_meta(concrete.reasons);
             }

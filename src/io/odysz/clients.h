@@ -41,6 +41,11 @@ using OnLink = std::function<void(connect_state)>;
  * Same as java io.odysz.semantic.tier.docs.DocsException, since semantic.jserv 1.6.2.
  */
 struct DocsExcode {
+    inline static const int Succeed = 0;
+    inline static const int IOError = 90;
+    inline static const int SemanticsError = 91;
+    inline static const int Duplicate = 99;
+
     /** Reasons: none. The client is too old for the synode: the user must upgrade the app. */
     inline static const int UpgradeClient = 80;
     /** Reasons: [device id, synode0]. The device is registered at synode0, not synchronized

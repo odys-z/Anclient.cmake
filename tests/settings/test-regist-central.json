@@ -1,0 +1,12 @@
+{ "type": "io.odysz.jclient.AnclientSettings",
+  "regiserv"    : "http://127.0.0.1:8999/regist-central",
+  "centralPswd" : "123456",
+  "admin"       : "admin",
+  "org"         : "org.my",
+  "domain"      : "edu-x",
+  "device"      : "test",
+  "sysuri"      : "/sys",
+  "synuri"      : "/syn",
+  "jserv"       : "http://127.0.0.1:8964/jserv-album",
+  "domain_token": ""
+}

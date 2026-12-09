@@ -1,0 +1,12 @@
+{ "type": "io.odysz.jclient.AnclientSettings",
+  "jserv"       : "http://127.0.0.1:8964/jserv-album",
+  "admin"       : "admin",
+  "domain_token": "8964",
+  "org"         : "ura",
+  "domain"      : "zsu",
+  "device"      : "cpp-test",
+  "sysuri"      : "/sys",
+  "synuri"      : "/syn",
+  "regiserv"    : "http://127.0.0.1:8999/regist-central",
+  "centralPswd" : ""
+}

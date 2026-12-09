@@ -58,6 +58,23 @@ struct DocsExcode {
     inline static const int DevnameUsed = 83;
 };
 
+/**
+ * Thrown by SessionClient::commit() for a reply with an error code, carrying the reply's code,
+ * message and exception, AnsonResp::ex, e.g. a DocsException of regist_login (semantic.jserv 1.6.4).
+ * A SemanticException, so the existing catches still work.
+ */
+class ReplyException : public SemanticException {
+public:
+    MsgCode::Code code;
+    /** The reply's message, AnsonResp::m */
+    string m;
+    /** The reply's exception, null if none, e.g. exIo, or a server older than semantic.jserv 1.6.4 */
+    shared_ptr<SemanticException> ex;
+
+    ReplyException(MsgCode::Code code, const string& what, const string& m, shared_ptr<SemanticException> ex)
+        : SemanticException(what), code(code), m(m), ex(std::move(ex)) {}
+};
+
 class SessionClient {
 
     // bool stoplink;
@@ -147,14 +164,16 @@ public:
                     resp->Body(Rp()); // managed by shared_ptr
                 resp->body[0]->msg("Parsing response failed: " + r.text);
                 err(MsgCode::Code::exGeneral, r.error.message + "\n" + r.text, {});
-                // throw SemanticException(resp->Body().m);
-                throw SemanticException("jserv: {}, act: {}, code: {}, msg: {}",
-                    url, req.Body().a, "exGeneral", resp->Body().m);
+                throw ReplyException(MsgCode::Code::exGeneral,
+                    std::format("jserv: {}, act: {}, code: {}, msg: {}", url, req.Body().a, "exGeneral", resp->Body().m),
+                    resp->Body().m, nullptr);
             }
             else if (resp->code != MsgCode::Code::ok) {
                 err(resp->code, {resp->Body().m}, {});
-                throw SemanticException("jserv: {}, act: {}, code: {}, msg: {}",
-                    url, req.Body().a, MsgCode::to_string(resp->code), resp->Body().m);
+                throw ReplyException(resp->code,
+                    std::format("jserv: {}, act: {}, code: {}, msg: {}", url, req.Body().a,
+                                MsgCode::to_string(resp->code), resp->Body().m),
+                    resp->Body().m, resp->Body().ex);
             }
             return resp->Body();
         } else {
@@ -165,10 +184,9 @@ public:
             resp->body[0]->msg(r.error.message);
             err(MsgCode::Code::exIo, r.error.message, {});
 
-            // throw std::system_error(std::make_error_code(std::errc::host_unreachable), resp->Body().m);
-            // throw AnsonException(resp->Body().m);
-            throw SemanticException("jserv: {}, act: {}, code: {}, msg: {}",
-                url, req.Body().a, "exIo", resp->Body().m);
+            throw ReplyException(MsgCode::Code::exIo,
+                std::format("jserv: {}, act: {}, code: {}, msg: {}", url, req.Body().a, "exIo", resp->Body().m),
+                resp->Body().m, nullptr);
         }
     }
 
@@ -192,10 +210,11 @@ public:
      * The synode finds, restores or registers the device. On success, the device id is in
      * ssInf.device, and the profile, e.g. a DocProfile, in profile.
      *
-     * On failure, err is called:
-     * - a coded rejection (the server's MsgCode::ext, with a DocsException):
-     *   err(MsgCode::Code::ext, "DocsException <code>: <reasons>", {code, reasons...}), see DocsExcode;
-     * - otherwise the server's code and message, e.g. MsgCode::Code::exSession, or exIo.
+     * On failure, err is called with the reply's code, message and exception, AnsonResp::ex:
+     * - a coded rejection, MsgCode::ext, with a DocsException, see DocsExcode,
+     *   e.g. err(ext, "DocsException 82: X0001, zsu", shared_ptr<SemanticException> holding the DocsException);
+     * - other rejections, e.g. exSemantic, with a SemanticException (semantic.jserv 1.6.4), or none from older servers;
+     * - client side errors, e.g. exIo, without exception.
      *
      * The protocol context, jserv.jprotocol.ctx, must have registered the doctier
      * (register_doctier()), for DocProfile and DocsException.
@@ -206,7 +225,7 @@ public:
      * @return true if logged in
      */
     inline bool regist_login(const string& uri, const string& uid, const string& pswd,
-                             const string& device_id, const string& devname, const OnError& err) ;
+                             const string& device_id, const string& devname, const OnErrx& err) ;
 
     template<typename T> // T extends AnsonBody
     inline static AnsonMsg<T> userReq(const AnsonHeader& header, const string& uri,
@@ -352,7 +371,7 @@ inline void SessionClient::loginWithUri(const string uri, const string uid,
 }
 
 inline bool SessionClient::regist_login(const string& uri, const string& uid, const string& pswd,
-                    const string& device_id, const string& devname, const OnError& err) {
+                    const string& device_id, const string& devname, const OnErrx& err) {
     AnSessionReq req{};
     req.uri = uri;
     format_sessionReq(req, uid, pswd, device_id);
@@ -362,16 +381,10 @@ inline bool SessionClient::regist_login(const string& uri, const string& uid, co
     AnsonMsg<AnSessionReq> msg{Port{jserv.jprotocol.ctx, Port::session}};
     msg.Body(req);
 
-    // commit() reports to its err, then throws: keep the code and message for decoding
-    MsgCode::Code code = MsgCode::Code::ok;
-    string m;
-    OnError keep = [&code, &m](MsgCode::Code c, const string msg, const vector<string>&) {
-        code = c;
-        m = msg;
-    };
+    OnError quiet = [](MsgCode::Code, const string, const vector<string>&) {};
 
     try {
-        AnSessionResp &rply = commit<AnSessionResp>(msg, keep);
+        AnSessionResp &rply = commit<AnSessionResp>(msg, quiet);
 
         ssInf = rply.ssInf;
         profile = rply.profile;
@@ -379,27 +392,12 @@ inline bool SessionClient::regist_login(const string& uri, const string& uid, co
         header = {};
         return true;
     }
+    catch (const ReplyException& e) {
+        err(e.code, e.m, e.ex);
+        return false;
+    }
     catch (const std::exception& e) {
-        if (code == MsgCode::Code::ext) {
-            // e.g. {"type": "io.odysz.semantic.tier.docs.DocsException", "excode": 82, "reasons": ["X0001", "zsu"]}
-            DocsException x;
-            if (Anson::from_json(m, x, jserv.jprotocol.ctx)) {
-                vector<string> args{std::to_string(x.excode)};
-                args.insert(args.end(), x.reasons.begin(), x.reasons.end());
-
-                string reasons;
-                for (const auto& r : x.reasons)
-                    reasons += (reasons.empty() ? "" : ", ") + r;
-                err(MsgCode::Code::ext, std::format("DocsException {}: {}", x.excode, reasons), args);
-                return false;
-            }
-            anwarn("regist_login(): Cannot decode the rejection: "s + m);
-        }
-
-        if (code == MsgCode::Code::ok)
-            err(MsgCode::Code::exGeneral, e.what(), {});
-        else
-            err(code, m, {});
+        err(MsgCode::Code::exGeneral, e.what(), nullptr);
         return false;
     }
 }

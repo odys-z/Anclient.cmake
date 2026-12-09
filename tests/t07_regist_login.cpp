@@ -3,10 +3,11 @@
  *
  * - ok: AnSessionResp.profile, a shared_ptr<JProfile>, holds the DocProfile named by its "type"
  *   (anson.cmake 0.1.6 polymorphism), and the device id is in ssInf.device;
- * - ext: a coded rejection, the message of the reply is a DocsException,
- *   as semantic.jserv's AnSession writes with err(MsgCode.ext, e.toBlock()).
+ * - ext: a coded rejection, the reply's AnsonResp.ex is a DocsException, parsed with the reply,
+ *   as semantic.jserv's AnSession writes with errx(MsgCode.ext, e) since 1.6.4.
  *
- * The replies are the shape of semantic.jserv 1.5.63 / DocsExceptionTest. A live test needs a synode.
+ * The replies are written by semantic.jserv 1.6.4 (DocsExceptionTest). T07_REGIST_LOGIN_JSAMPLE runs
+ * regist_login() against jserv-sample, which rejects the device SampleUser.unknownDevice.
  */
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -24,6 +25,8 @@
 
 #include "io/odysz/gen/semantier.hpp"
 #include "io/odysz/clients.h"
+
+#include "testservs.h"
 
 using namespace std;
 using namespace anson;
@@ -94,31 +97,44 @@ TEST(T07_REGIST_LOGIN, ReplyProfile) {
     ASSERT_EQ("X", profile->device.synode0);
 }
 
-/** ext: the message is a DocsException, with the code and the reasons. */
+/**
+ * ext: the reply as AnSession writes it, errx(MsgCode.ext, e), parsed once:
+ * AnsonResp::ex, a shared_ptr<SemanticException>, holds the DocsException with its code and reasons.
+ */
 TEST(T07_REGIST_LOGIN, ReplyRejected) {
     AstMap asts;
     JsonOpt opts{&asts};
     register_t07(opts);
 
-    string reply = R"({"type": "io.odysz.semantic.jprotocol.AnsonMsg", "code": "ext", "port": "session",
-        "body": [{"type": "io.odysz.semantic.jprotocol.AnsonResp", "a": null, "uri": null,
-                  "m": "{\"type\": \"io.odysz.semantic.tier.docs.DocsException\", \"reasons\": [\"X0001\", \"zsu\"], \"excode\": 82}"}],
-        "version": "1.1", "seq": 0})";
+    // written by java, semantic.jserv 1.6.4, ServPort.errx(MsgCode.ext, new DocsException(DeviceUnknown, "X0001", "zsu"))
+    string reply = R"({"type": "io.odysz.semantic.jprotocol.AnsonMsg", "code": "ext", "opts": null, "port": "session", "header": null, )"
+        R"("body": [{"type": "io.odysz.semantic.jprotocol.AnsonResp", "rs": null, "parent": "io.odysz.semantic.jprotocol.AnsonMsg", "a": null, )"
+        R"("ex": {"type": "io.odysz.semantic.tier.docs.DocsException", "reasons": ["X0001", "zsu"], "excode": 82}
+, "m": "DocsException 82: X0001, zsu", "map": null, "uri": null}
+], "addr": null, "version": "1.1", "seq": 0})";
 
     AnsonMsg<AnSessionResp> msg{&opts};
     ASSERT_TRUE(Anson::from_json(reply, msg, &opts));
     ASSERT_EQ(MsgCode::Code::ext, msg.code);
+    ASSERT_EQ("DocsException 82: X0001, zsu", msg.Body().m);
 
-    DocsException x;
-    ASSERT_TRUE(Anson::from_json(msg.Body().m, x, &opts));
-    ASSERT_EQ(DocsExcode::DeviceUnknown, x.excode);
-    ASSERT_EQ((vector<string>{"X0001", "zsu"}), x.reasons);
+    shared_ptr<SemanticException> ex = msg.Body().ex;
+    ASSERT_NE(nullptr, ex);
+    auto x = std::dynamic_pointer_cast<DocsException>(ex);
+    ASSERT_NE(nullptr, x) << ex->type;
+    ASSERT_EQ(DocsExcode::DeviceUnknown, x->excode);
+    ASSERT_EQ((vector<string>{"X0001", "zsu"}), x->reasons);
 
-    DocsException upgrade;
-    ASSERT_TRUE(Anson::from_json(
-        R"({"type": "io.odysz.semantic.tier.docs.DocsException", "reasons": null, "excode": 80})", upgrade, &opts));
-    ASSERT_EQ(DocsExcode::UpgradeClient, upgrade.excode);
-    ASSERT_TRUE(upgrade.reasons.empty());
+    // UpgradeClient, without reasons
+    AnsonMsg<AnSessionResp> upgrade{&opts};
+    ASSERT_TRUE(Anson::from_json(R"({"type": "io.odysz.semantic.jprotocol.AnsonMsg", "code": "ext", "port": "session", )"
+        R"("body": [{"type": "io.odysz.semantic.jprotocol.AnsonResp", )"
+        R"("ex": {"type": "io.odysz.semantic.tier.docs.DocsException", "reasons": null, "excode": 80}, "m": "DocsException 80: "}]})",
+        upgrade, &opts));
+    auto u = std::dynamic_pointer_cast<DocsException>(upgrade.Body().ex);
+    ASSERT_NE(nullptr, u);
+    ASSERT_EQ(DocsExcode::UpgradeClient, u->excode);
+    ASSERT_TRUE(u->reasons.empty());
 }
 
 namespace anson {
@@ -231,4 +247,53 @@ TEST(T07_REGIST_LOGIN, PolymorphDocsException) {
     ExHolder h2;
     ASSERT_TRUE(Anson::from_json(json2, h2, &opts));
     check(h2);
+}
+
+/**
+ * regist_login() against jserv-sample, see testservs.h: SampleUser rejects the device
+ * "jsample.unknown-device" with a DocsException (DeviceUnknown), replied by AnSession with
+ * errx(MsgCode.ext, e). The client gets it with the reply, as a shared_ptr<SemanticException>.
+ */
+class T07_REGIST_LOGIN_JSAMPLE : public anclient_test::JSampleSuite {};
+
+TEST_F(T07_REGIST_LOGIN_JSAMPLE, RejectedWithDocsException) {
+    AstMap asts;
+    JsonOpt opts{&asts};
+    register_t07(opts);
+
+    JServUrl jserv{anclient_test::TestServ::jsample().jserv, &opts};
+    OnError onerr = [](MsgCode::Code, const string, const vector<string>&) {};
+    SessionClient client{jserv, [](const connect_state&) {}, onerr};
+
+    MsgCode::Code code = MsgCode::Code::ok;
+    string m;
+    shared_ptr<SemanticException> ex;
+    OnErrx errx = [&](MsgCode::Code c, const string& msg, const shared_ptr<SemanticException>& e) {
+        code = c; m = msg; ex = e;
+    };
+
+    ASSERT_FALSE(client.regist_login("anclient.cmake/t07", "ody", "123456", "jsample.unknown-device", "", errx));
+    ASSERT_EQ(MsgCode::Code::ext, code) << m;
+
+    auto x = std::dynamic_pointer_cast<DocsException>(ex);
+    ASSERT_NE(nullptr, x) << (ex ? ex->type : "no ex") << ": " << m;
+    ASSERT_EQ(DocsExcode::DeviceUnknown, x->excode);
+    ASSERT_EQ((vector<string>{"jsample.unknown-device", "jsample"}), x->reasons);
+}
+
+TEST_F(T07_REGIST_LOGIN_JSAMPLE, LoggedIn) {
+    AstMap asts;
+    JsonOpt opts{&asts};
+    register_t07(opts);
+
+    JServUrl jserv{anclient_test::TestServ::jsample().jserv, &opts};
+    OnError onerr = [](MsgCode::Code, const string, const vector<string>&) {};
+    SessionClient client{jserv, [](const connect_state&) {}, onerr};
+
+    string m;
+    OnErrx errx = [&](MsgCode::Code, const string& msg, const shared_ptr<SemanticException>&) { m = msg; };
+
+    ASSERT_TRUE(client.regist_login("anclient.cmake/t07", "ody", "123456", "jsample.t07", "", errx)) << m;
+    ASSERT_EQ("ody", client.ssInf.uid);
+    ASSERT_FALSE(client.ssInf.ssid.empty());
 }

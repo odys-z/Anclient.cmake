@@ -134,7 +134,7 @@ public:
      * @param devname can be empty, e.g. for a device already registered
      * @return true if logged in
      */
-    bool regist_login(const string& uid, const string& pswd, const string& devname, const OnError& err) {
+    bool regist_login(const string& uid, const string& pswd, const string& devname, const OnErrx& err) {
         return client.regist_login(appsettings.sysuri, uid, pswd, appsettings.device, devname, err);
     }
 };

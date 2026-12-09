@@ -66,3 +66,4 @@ commit.comments
 # the test servers' packages, see tests/testservs.h
 tests/jsample/
 tests/regist-central/
+**/*.private.json

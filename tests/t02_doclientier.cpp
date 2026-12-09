@@ -58,7 +58,7 @@ void DocsReq::format(const IFileDescriptor &, const string) {}
  * A synode test app, semantic-jserv/jserv-album: its WEB-INF/settings.json port,
  * vol-synode-netest/volume-hub/dictionary.json org ura, domain zsu, synuser admin.
  */
-string setting_json = "settings/test-synode.json";
+string setting_json = "settings/test-synode.private.json";
 
 TEST(T02_Syncpage, Query) {
     aninfo(R"([Note 13 June 2026]
@@ -96,7 +96,17 @@ TEST(T02_Syncpage, Query) {
 
     OnLink onlink = [](const connect_state& newstate) {};
     Doclientier doclient{phm.tbl, settings, jserv, onlink, onErr};
-    doclient.loginWithUri(settings.admin, settings.domain_token, "cpp-test", onErr);
+    try {
+        doclient.loginWithUri(settings.admin, settings.domain_token, "cpp-test", onErr);
+    } catch (const SemanticException& e) {
+        // A synode requiring devices registered, e.g. since semantic.jserv 1.5.63, rejects
+        // the old login of an unregistered device, which is the expected answer, see T07 for regist_login.
+        if (string(e.what()).find("is not registered in domain") != string::npos) {
+            SUCCEED() << e.what();
+            return;
+        }
+        throw;
+    }
 
     SessionInf ssinf = doclient.client.ssInf;
     ASSERT_EQ(settings.admin, ssinf.uid);

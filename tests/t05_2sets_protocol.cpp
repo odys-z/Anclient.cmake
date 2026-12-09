@@ -17,17 +17,25 @@
 #include "io/odysz/clients.h"
 #include "../src/io/odysz/gen/anclient_settings.hpp"
 
+#include "testservs.h"
+
 using namespace std;
 using namespace std;
 using namespace anson;
 using namespace entt;
 using namespace entt::literals;
 
-/** Start up regist-jserv at port 1900 (synode-7.10-...-instance.json/regiserv */
-TEST(PROTOCOL_SETS, Double_PING) {
-    // See synode-7.10-template-instance.json for configuration
-    string sets_local = "settings/synode-7.10-localhost-instance.json";
-    string sets_centr = "settings/synode-7.10-reddish-instance.json";
+/** Starts regist-central from its package, see testservs.h, or uses the one running at localhost:8999. */
+class PROTOCOL_SETS : public anclient_test::RegistCentralSuite {};
+
+/** Start up regist-central at port 8999, see settings/test-regist-central.json/regiserv */
+TEST_F(PROTOCOL_SETS, Double_PING) {
+    // The regist-central test app, Semantic-Network/registration/jserv: its WEB-INF/settings.json port,
+    // regist-vol/system.sqlite a_users admin, c_syndomx org.my/edu-x.
+    string sets_local = "settings/test-regist-central.json";
+    // A synode test app, semantic-jserv/jserv-album: its WEB-INF/settings.json port,
+    // vol-synode-netest/volume-hub/dictionary.json org ura, domain zsu, synuser admin.
+    string sets_centr = "settings/test-synode.json";
 
     AstMap local_asts;
     JsonOpt local_opts{&local_asts};

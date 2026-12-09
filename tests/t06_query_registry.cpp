@@ -19,21 +19,26 @@
 #include "io/odysz/jclient/syn.h"
 #include "../src/io/odysz/gen/anclient_settings.hpp"
 
+#include "testservs.h"
+
 using namespace std;
 using namespace std;
 using namespace anson;
 using namespace entt;
 using namespace entt::literals;
 
+/** Starts regist-central from its package, see testservs.h, or uses the one running at localhost:8999. */
+class T06_REGSTRY : public anclient_test::RegistCentralSuite {};
+
 /**
  * Requires Synodict Jclient 0.1.9.
  *
- * Start up regist-jserv at port 1900, see synode-7.10-...-instance.json/regiserv
+ * Start up regist-central at port 8999, see settings/test-regist-central.json/regiserv
  */
-TEST(T06_REGSTRY, Query) {
-    // See synode-7.10-template-instance.json for configuration
-    string setting_json = "settings/synode-7.10-localhost-instance.json";
-    // string setting_json = "settings/synode-7.10-reddish-instance.json";
+TEST_F(T06_REGSTRY, Query) {
+    // The regist-central test app, Semantic-Network/registration/jserv: its WEB-INF/settings.json port,
+    // regist-vol/system.sqlite a_users admin, c_syndomx org.my/edu-x.
+    string setting_json = "settings/test-regist-central.json";
 
     AstMap reg_asts;
     JsonOpt reg_opts{&reg_asts};

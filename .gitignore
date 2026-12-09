@@ -63,3 +63,6 @@ tests/**/synode-*-instance.json
 !tests/**/synode-*.*-template-instance.json
 
 commit.comments
+# the test servers' packages, see tests/testservs.h
+tests/jsample/
+tests/regist-central/

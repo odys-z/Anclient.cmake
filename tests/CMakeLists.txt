@@ -48,6 +48,9 @@ target_link_libraries(anclient_tests
 
 add_compile_definitions(ANSON_VERBOSE=4)
 
+# The test servers' packages are in tests/, e.g. tests/jsample, tests/regist-central, see testservs.h.
+target_compile_definitions(anclient_tests PRIVATE ANCLIENT_TESTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+
 # target_compile_options(anclient_tests PRIVATE /showIncludes)
 # if(MSVC)
 #     target_compile_options(anclient_tests PRIVATE "/bigobj")

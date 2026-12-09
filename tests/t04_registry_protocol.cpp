@@ -18,18 +18,21 @@
 #include "io/odysz/clients.h"
 #include "../src/io/odysz/gen/anclient_settings.hpp"
 
+#include "testservs.h"
+
 using namespace std;
 using namespace std;
 using namespace anson;
 using namespace entt;
 using namespace entt::literals;
 
-/**
- * @brief Requires starting jserv-sample at localhost:8080 before running the test.
- */
-TEST(T04_Registry, PING_Local) {
-    // See synode-7.10-template-instance.json for configuration
-    string setting_json = "settings/synode-7.10-localhost-instance.json";
+/** Starts regist-central from its package, see testservs.h, or uses the one running at localhost:8999. */
+class T04_Registry : public anclient_test::RegistCentralSuite {};
+
+TEST_F(T04_Registry, PING_Local) {
+    // The regist-central test app, Semantic-Network/registration/jserv: its WEB-INF/settings.json port,
+    // regist-vol/system.sqlite a_users admin, c_syndomx org.my/edu-x.
+    string setting_json = "settings/test-regist-central.json";
 
     AstMap asts;
     JsonOpt opts{&asts};
@@ -53,9 +56,10 @@ TEST(T04_Registry, PING_Local) {
     ASSERT_EQ("TEST Echo...", resp.m);
 }
 
-TEST(T04_Registry, PING_Central) {
-    // See synode-7.10-template-instance.json for configuration
-    string setting_json = "settings/synode-7.10-localhost-instance.json";
+TEST_F(T04_Registry, PING_Central) {
+    // The regist-central test app, Semantic-Network/registration/jserv: its WEB-INF/settings.json port,
+    // regist-vol/system.sqlite a_users admin, c_syndomx org.my/edu-x.
+    string setting_json = "settings/test-regist-central.json";
 
     AstMap asts;
     JsonOpt opts{&asts};

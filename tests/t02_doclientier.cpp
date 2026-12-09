@@ -54,8 +54,11 @@ void ExpSyncDoc::format(const AnResultset & rs) {}
 void DocsReq::format(const IFileDescriptor &, const string) {}
 }
 
-/** See synode-7.10-template-instance.json for configuration */
-string setting_json = "settings/synode-7.10-reddish-instance.json";
+/**
+ * A synode test app, semantic-jserv/jserv-album: its WEB-INF/settings.json port,
+ * vol-synode-netest/volume-hub/dictionary.json org ura, domain zsu, synuser admin.
+ */
+string setting_json = "settings/test-synode.json";
 
 TEST(T02_Syncpage, Query) {
     aninfo(R"([Note 13 June 2026]

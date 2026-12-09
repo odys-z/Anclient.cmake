@@ -1,10 +1,4 @@
 { "type": "io.odysz.reflect.AnsonBodyAst",
-  "R": {
-  	"ok": "ok",
-		"domexists": "domexists",
-		"invalid": "invalid",
-		"error": "error"
-  },
   "dataAnclass": "io.oz.syn.registry.RegistResp",
   "baseAnclass": "io.odysz.semantic.jprotocol.AnsonResp",
   "fields" : {

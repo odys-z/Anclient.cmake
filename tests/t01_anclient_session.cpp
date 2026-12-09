@@ -18,19 +18,18 @@
 #include "io/odysz/clients.h"
 #include "io/odysz/jclient/syn.h"
 
+#include "testservs.h"
+
 using namespace std;
 using namespace std;
 using namespace anson;
 using namespace entt;
 using namespace entt::literals;
 
-/**
- * @brief Requires starting jserv-sample at localhost:8080 before running the test.
- */
-TEST(ANCLIENT, PING) {
-    aninfo(R"([Note 13 June 2026]
-    To run this test,
-    start jserv-sample JsampleApp (port 8080).)");
+/** Starts jserv-sample from its package, see testservs.h, or uses the one running at localhost:8080. */
+class ANCLIENT : public anclient_test::JSampleSuite {};
+
+TEST_F(ANCLIENT, PING) {
 
     AstMap enums;
     JsonOpt opts{&enums};
@@ -51,10 +50,7 @@ TEST(ANCLIENT, PING) {
     ASSERT_EQ("TEST Echo...", resp.m);
 }
 
-/**
- * @brief Requires starting jserv-sample at localhost:8080 before running the test.
- */
-TEST(ANCLIENT, AnSESSION) {
+TEST_F(ANCLIENT, AnSESSION) {
     AstMap enums;
     JsonOpt opts{&enums};
     register_jserv(&opts);

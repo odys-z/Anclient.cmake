@@ -61,11 +61,6 @@ void DocsReq::format(const IFileDescriptor &, const string) {}
 string setting_json = "settings/test-synode.private.json";
 
 TEST(T02_Syncpage, Query) {
-    aninfo(R"([Note 13 June 2026]
-    To run this test,
-    start synode at port 8957,
-    setup )" + setting_json);
-
     AstMap asts;
     JsonOpt opts{&asts};
     register_jserv(&opts);
@@ -83,7 +78,9 @@ TEST(T02_Syncpage, Query) {
     AnclientSettings settings;
     bool result = Anson::from_file(setting_json, settings, &opts);
     ASSERT_TRUE(result);
-    aninfo(std::format("synode {} : {} : {}", settings.jserv, settings.admin, settings.domain_token));
+    aninfo(std::format("[Note 9 Dec 2026]\n"
+                       "    To run this test, start a synode at {}, user {},\n"
+                       "    configured in {}", settings.jserv, settings.admin, setting_json));
 
     PhotoMeta phm{"opaque to client"};
     JProtocol jprotocol{"jserv-album", &opts};
